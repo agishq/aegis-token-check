@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Safety Check · Aegis</title>
+<meta name="description" content="Free Solana token safety check. Paste a token address and see if it can be minted or frozen, who holds it, and whether a pump.fun launch was staged. Also available to AI agents over MCP.">
+<meta property="og:title" content="Free Solana Token Safety Check">
+<meta property="og:description" content="Paste a token address. See the risks in plain English. Free for people and AI agents.">
+<meta name="theme-color" content="#040507">
+<link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="/coin.js"></script>
+<link rel="stylesheet" href="/theme.css">
+<style>
+  /* names the result script uses */
+  :root { --good: var(--up); --bad: var(--dn); --muted: var(--ink-3); --text: var(--ink); }
+  .narrow { max-width: 900px; }
+
+  .head { position: relative; overflow: hidden; padding: clamp(48px, 7vw, 88px) 0 8px; }
+  .head::before { content: ""; position: absolute; z-index: 0; right: -10%; top: -30%; width: 70%; height: 130%; pointer-events: none; opacity: .32;
+    background: repeating-linear-gradient(90deg, transparent 0 12px, var(--bg) 12px 18px), linear-gradient(130deg, #0a1f5c, #1f5bd6 28%, #5aa2ff 50%, #cfe2ff 70%, #9aa8ba 85%, #e9eef5);
+    mask-image: radial-gradient(closest-side, #000 20%, transparent); -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent); }
+  .head .wrap { position: relative; z-index: 1; }
+  h1 { font: 700 clamp(2.6rem, 6.4vw, 4.8rem)/0.95 var(--f-display); letter-spacing: -0.045em; margin: 20px 0 18px; }
+  h1 .dim { color: var(--ink-3); }
+  .lead { color: var(--ink-2); font-size: clamp(1rem, 1.6vw, 1.12rem); max-width: 620px; }
+
+  form#f { margin-top: 28px; }
+  form#f input { height: 46px; }
+  .examples { margin-top: 12px; font-size: 0.86rem; color: var(--ink-3); }
+  .examples button { background: var(--soft); border: 1px solid var(--line); color: var(--ink-2); cursor: pointer; font: 500 0.82rem var(--f); border-radius: 999px; padding: 3px 10px; margin: 0 3px; }
+  .examples button:hover { color: var(--ink); border-color: var(--line-2); }
+
+  #result { margin: 28px 0 0; display: grid; gap: 14px; }
+  .card.err { border-color: rgba(244,63,94,.35); color: var(--dn); }
+  .verdict { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .ring { --p: 0; --c: var(--up); width: 96px; height: 96px; border-radius: 50%; flex: none; display: grid; place-items: center;
+          background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--soft) 0); box-shadow: 0 0 40px -10px var(--c); }
+  .ring span { width: 78px; height: 78px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; font: 600 1.6rem var(--f-mono); }
+  .verdict h2 { font: 700 1.7rem/1.1 var(--f-display); letter-spacing: -0.02em; }
+  .verdict .addr { color: var(--ink-3); font: 0.8rem var(--f-mono); word-break: break-all; margin-top: 4px; }
+  .checks { list-style: none; margin-top: 22px; display: grid; gap: 8px; }
+  .checks li { display: flex; gap: 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.015); }
+  .checks .dot { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; margin-top: 2px; border: 1px solid; }
+  .good .dot { color: var(--up); background: rgba(52,211,153,.1); border-color: rgba(52,211,153,.35); }
+  .warn .dot { color: var(--warn); background: rgba(245,177,61,.1); border-color: rgba(245,177,61,.35); }
+  .bad .dot { color: var(--dn); background: rgba(244,63,94,.1); border-color: rgba(244,63,94,.35); }
+  .info .dot { color: var(--ink-3); background: var(--soft); border-color: var(--line-2); }
+  .checks strong { display: block; font-weight: 600; } .checks p { color: var(--ink-2); font-size: 0.92rem; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 16px; }
+  .fact { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: rgba(255,255,255,.015); }
+  .fact .k { color: var(--ink-3); font-size: 0.74rem; text-transform: uppercase; letter-spacing: .06em; }
+  .fact .v { font-weight: 600; font-size: 0.92rem; overflow-wrap: anywhere; }
+  .note { margin-top: 16px; color: var(--ink-3); font-size: 0.85rem; }
+  .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid #0b0c0e; border-right-color: transparent; border-radius: 50%; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .btn.small { height: 36px; padding: 0 14px; font-size: 0.84rem; border-radius: 10px; margin-top: 6px; }
+
+  .deep { text-align: left; }
+  .deep h4 { font: 600 1.25rem var(--f-display); letter-spacing: -0.01em; margin-bottom: 6px; }
+  .deep .opts { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 14px; }
+  .deep .opt { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: rgba(255,255,255,.015); }
+  .deep .opt strong { display: block; margin-bottom: 4px; }
+  .deep .opt p, .deep li { color: var(--ink-2); font-size: 0.9rem; }
+  .deep input { width: 100%; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: rgba(0,0,0,.35); color: inherit; font: 0.84rem var(--f-mono); outline: 0; }
+  .deep input:focus { border-color: rgba(90,162,255,.6); }
+  .deep .addr2 { font: 0.8rem var(--f-mono); word-break: break-all; color: var(--ink); margin: 6px 0 2px; }
+  .deep table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.85rem; }
+  .deep td, .deep th { border-bottom: 1px solid var(--line); padding: 8px 4px; text-align: left; word-break: break-all; }
+  .deep td { font-family: var(--f-mono); font-size: 0.8rem; }
+  .deep th { color: var(--ink-3); font-weight: 500; }
+  .deep a { color: var(--accent-2); }
+  .tag { display: inline-block; font: 500 0.72rem var(--f); color: var(--accent-2); background: rgba(90,162,255,.1); border: 1px solid rgba(90,162,255,.3); border-radius: 99px; padding: 2px 9px; margin-left: 8px; vertical-align: middle; }
+
+  section { padding: clamp(64px, 8vw, 96px) 0 0; }
+  section h3 { font: 700 clamp(1.8rem, 4vw, 2.6rem)/1 var(--f-display); letter-spacing: -0.035em; margin-bottom: 12px; }
+  .kicker { font: 500 0.78rem var(--f-mono); color: var(--accent); letter-spacing: .06em; text-transform: uppercase; display: block; margin-bottom: 12px; }
+  .sub { color: var(--ink-2); margin-bottom: 18px; max-width: 680px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .grid .card p { color: var(--ink-2); font-size: 0.93rem; }
+  .grid .card strong { display: block; margin-bottom: 4px; font: 600 1.05rem var(--f-display); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="/"><svg viewBox="0 0 64 64"><defs><linearGradient id="lk-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bfe6ff"/><stop offset="1" stop-color="#5aa2ff"/></linearGradient><linearGradient id="lk-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2d50"/><stop offset="1" stop-color="#06121f"/></linearGradient></defs><path d="M21 28V20a11 11 0 0 1 22 0v8" fill="none" stroke="url(#lk-edge)" stroke-width="5" stroke-linecap="round"/><rect x="11" y="27" width="42" height="33" rx="7" fill="url(#lk-fill)" stroke="url(#lk-edge)" stroke-width="3"/><path d="M16 35h7v6h5M48 35h-6v8M17 54h8v-5M47 54h-7v-4" fill="none" stroke="#8fd0ff" stroke-width="1.4" stroke-opacity=".7"/><circle cx="28" cy="41" r="1.4" fill="#d8f0ff"/><circle cx="42" cy="43" r="1.4" fill="#d8f0ff"/><circle cx="25" cy="49" r="1.4" fill="#d8f0ff"/><circle cx="40" cy="50" r="1.4" fill="#d8f0ff"/><path d="M32 37a5 5 0 0 1 3 9l1.6 7h-9.2l1.6-7a5 5 0 0 1 3-9z" fill="#02060c" stroke="#bfe6ff" stroke-width="1.4"/></svg><span>Aegis</span></a>
+    <nav class="pills" aria-label="Pages">
+      <a href="/">Home</a>
+      <a class="on" href="/check.html">Check</a>
+      <a href="#how">What it checks</a>
+      <a href="#agents">Agents</a>
+    </nav>
+    <div class="right"><span class="badge accent" data-ticker></span></div>
+  </div>
+</header>
+
+<div class="head">
+  <div class="wrap narrow">
+    <span class="badge"><i style="color:var(--up)"></i> Free · 10 a minute, 1,000 a day · Solana · pump.fun</span>
+    <h1>Token safety<br><span class="shimmer-text">check.</span></h1>
+    <p class="lead">Paste a Solana token address. See in plain English whether it can be printed or frozen, who holds it, and whether a pump.fun launch was staged.</p>
+    <form id="f" class="field" autocomplete="off">
+      <input id="mint" placeholder="Token address, e.g. 5xQ3…pump" spellcheck="false" aria-label="Token address">
+      <button class="btn primary" id="go" type="submit">Check</button>
+    </form>
+    <div class="examples">Try:
+      <button type="button" data-m="GrwSJFTozsN6dUEGvcFFpheZxcxv718KLEvfBT6ipump">a staged launch</button>
+      <button type="button" data-m="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</button>
+      <span id="self-ex" class="hide"><button type="button" id="self-btn">$AGIS</button></span>
+    </div>
+    <div id="result"></div>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap narrow">
+    <span class="kicker">What it checks</span><h3>Public data only.</h3>
+    <p class="sub">Everything comes from public data on the Solana blockchain. Nothing to connect, no wallet needed.</p>
+    <div class="grid">
+      <div class="card"><strong>Can it be printed?</strong><p>If a wallet can still create new tokens, holders can be diluted at any time.</p></div>
+      <div class="card"><strong>Can wallets be frozen?</strong><p>A freeze power can stop holders from selling.</p></div>
+      <div class="card"><strong>Who holds it</strong><p>One wallet holding a big share can crash the price by selling.</p></div>
+      <div class="card"><strong>Staged launch</strong><p>Did insiders buy up the pump.fun curve in the very first second, before anyone else could? In our research, half of the "100x" coins were launched this way.</p></div>
+      <div class="card"><strong>Bundled buyers</strong><p>Many wallets buying in the launch second is often one person using many wallets.</p></div>
+      <div class="card"><strong>Creator's share</strong><p>How much the coin's creator still holds and could sell.</p></div>
+    </div>
+    <p class="note">A risk score, not a guarantee and not financial advice. A coin can pass every check and still go to zero. Stablecoins like USDC keep mint and freeze power on purpose.</p>
+  </div>
+</section>
+
+<section id="agents">
+  <div class="wrap narrow">
+    <span class="kicker">For AI agents</span><h3>Same check, as an MCP tool.</h3>
+    <p class="sub">The same check is a free <strong>MCP</strong> tool. Add this server to Claude, Cursor or any MCP-compatible agent so it can check a token before buying or recommending it.</p>
+    <pre id="mcp-url"></pre>
+    <p class="sub" style="margin-top:16px">Tool: <code>check_solana_token</code> · input: <code>{"mint": "&lt;token address&gt;"}</code> · returns a score, a verdict and the reasons.</p>
+    <p class="sub">Or call it directly:</p>
+    <pre id="api-url"></pre>
+    <h3 style="margin-top:32px">In-depth checks for agents</h3>
+    <p class="sub">The paid tool <code>deep_check_solana_token</code> adds top holders, the creator's other coins, the creator's sells, bundled wallets and whether snipers still hold. Pay per check in USDC (or with the project coin) and pass the transaction signature as <code>payment_tx</code>. Holders of the coin can pass <code>holder_wallet</code> + <code>holder_signature</code> instead. Agents that speak <strong>x402</strong> can call the endpoint below and pay automatically:</p>
+    <pre id="deep-url"></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap narrow">
+    <p><b style="color:var(--text)">Aegis</b>: check before you buy. The free check never asks for a wallet. The in-depth holder option asks you to sign a message, which can't move any funds. Nobody legit will ever ask for your recovery phrase or private key.</p>
+  </div>
+</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const origin = location.origin.startsWith("http") ? location.origin : "https://aegishq.netlify.app";
+  const C = window.COIN || {};
+  document.querySelectorAll("[data-ticker]").forEach((e) => (e.textContent = "$" + (C.ticker || "AGIS")));
+  if (C.ca) { $("self-ex").classList.remove("hide"); $("self-btn").textContent = "$" + (C.ticker || "AGIS"); $("self-btn").dataset.m = C.ca; }
+  $("mcp-url").textContent = origin + "/mcp";
+  $("api-url").textContent = origin + "/api/check?mint=<token address>";
+  $("deep-url").textContent = origin + "/api/deep?mint=<token address>   (402 Payment Required → x402 v2, Solana USDC)";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ICON = { good: "✓", warn: "!", bad: "✕", info: "i" };
+
+  function render(r) {
+    if (!r.ok) {
+      const limited = r.retry_after_seconds != null && r.how_to_pay && $("mint").value.trim();
+      $("result").innerHTML = `<div class="card err">${esc(r.error)}</div>` + (limited ? `<div class="card deep" id="deep"></div>` : "");
+      if (limited) offerDeep($("mint").value.trim());
+      return;
+    }
+    const color = r.score >= 75 ? "var(--good)" : r.score >= 45 ? "var(--warn)" : "var(--bad)";
+    const p = r.pump_fun, L = p && p.launch;
+    const facts = [
+      ["Token type", r.token_program],
+      ["Supply", Number(r.supply).toLocaleString()],
+      r.top_holder_pct != null && ["Biggest holder", r.top_holder_pct + "%"],
+      r.top10_pct != null && ["Top 10 holders", r.top10_pct + "%"],
+      p && ["pump.fun", p.graduated ? "Graduated to PumpSwap" : "On the bonding curve"],
+      p && p.creator_holds_pct != null && ["Creator holds", p.creator_holds_pct + "%"],
+      L && L.known && ["Launched", new Date(L.launch_time).toLocaleString()],
+    ].filter(Boolean);
+    $("result").innerHTML = `
+      <div class="card" style="text-align:left">
+        <div class="verdict">
+          <div class="ring" style="--p:${r.score};--c:${color}"><span>${r.score}</span></div>
+          <div><h2 style="color:${color}">${esc(r.verdict)}</h2><div class="addr">${esc(r.mint)}</div></div>
+        </div>
+        <ul class="checks">${r.checks.map((c) => `<li class="${esc(c.level)}"><span class="dot">${ICON[c.level] || "i"}</span><div><strong>${esc(c.title)}</strong><p>${esc(c.detail)}</p></div></li>`).join("")}</ul>
+        <div class="facts">${facts.map(([k, v]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>
+        ${r.tier === "in-depth" ? deepExtras(r) : ""}
+        <p class="note">${esc(r.note)}</p>
+      </div>
+      ${r.tier === "in-depth" ? "" : `<div class="card deep" id="deep"><span style="color:var(--muted)">Checking for in-depth options…</span></div>`}`;
+    if (r.tier !== "in-depth") offerDeep(r.mint);
+  }
+
+  const short = (a) => a ? a.slice(0, 4) + "…" + a.slice(-4) : "—";
+  const solscan = (a) => `<a href="https://solscan.io/account/${encodeURIComponent(a)}" target="_blank" rel="noopener">${esc(short(a))}</a>`;
+  function deepExtras(r) {
+    const h = r.creator_history, parts = [];
+    if (r.top_holders && r.top_holders.length) parts.push(`<h4>Top holders</h4><table><tr><th>Wallet</th><th>Share</th></tr>${r.top_holders.map((x) => `<tr><td>${solscan(x.wallet)}</td><td>${esc(x.pct)}%</td></tr>`).join("")}</table>`);
+    if (h && h.coins_created && h.coins_created.length) parts.push(`<h4 style="margin-top:16px">Creator's recent coins</h4><table><tr><th>Coin</th><th>Launched</th><th>Ended</th></tr>${h.coins_created.map((c) => `<tr><td>${esc(short(c.mint))}</td><td>${esc((c.launched || "").slice(0, 10))}</td><td>${esc(c.status)}</td></tr>`).join("")}</table>`);
+    if (h && h.trades_this_coin && h.trades_this_coin.length) parts.push(`<h4 style="margin-top:16px">Creator's trades of this coin</h4><table><tr><th>Time (UTC)</th><th>Side</th><th>SOL</th></tr>${h.trades_this_coin.map((t) => `<tr><td>${esc((t.time || "").slice(0, 16).replace("T", " "))}</td><td>${esc(t.side)}</td><td>${esc(t.sol)}</td></tr>`).join("")}</table>`);
+    if (r.launch_buyers && r.launch_buyers.length) parts.push(`<h4 style="margin-top:16px">Launch-second buyers</h4><table><tr><th>Wallet</th><th>Bought (SOL)</th><th>Funded by</th><th>Still holds</th></tr>${r.launch_buyers.map((b) => `<tr><td>${solscan(b.wallet)}</td><td>${esc(b.sol)}</td><td>${b.funder ? solscan(b.funder) : "—"}</td><td>${b.still_holds == null ? "?" : b.still_holds > 0 ? "yes" : "no"}</td></tr>`).join("")}</table>`);
+    if (r.access) parts.push(`<p class="note">Unlocked by ${esc(r.access.way)}${r.access.paid ? " · paid " + esc(r.access.paid) : ""}${r.access.left_today != null ? " · " + esc(r.access.left_today) + " free in-depth checks left today" : ""}.${r.access.retry ? " " + esc(r.access.retry) : ""}</p>`);
+    return parts.length ? `<div class="deep">${parts.join("")}</div>` : "";
+  }
+
+  // ---- in-depth: pay with USDC / the coin (paste the transaction), or prove you hold the coin (Phantom)
+  async function offerDeep(mint) {
+    const box = $("deep");
+    let info;
+    try {
+      const res = await fetch("/api/deep?mint=" + encodeURIComponent(mint));
+      if (res.status !== 402) { box.remove(); return; }              // not switched on yet
+      info = (await res.json()).how_to_pay;
+    } catch (e) { box.remove(); return; }
+    const pay = info.prices || [], holder = info.ways.find((w) => w.way === "holder");
+    box.innerHTML = `
+      <h4>Go in-depth <span class="tag">${pay.length ? "from " + esc(pay[0].amount) + " " + esc(pay[0].token) : "holders"}</span></h4>
+      <p style="color:var(--muted)">Adds the top holders, the creator's other coins and how they ended, the creator's sells, which launch buyers were funded by the same wallet, and whether those snipers still hold.</p>
+      <div class="opts">
+        ${pay.length ? `<div class="opt"><strong>Pay per check</strong>
+          <p>Send ${pay.map((p) => `<b>${esc(p.amount)} ${p.token === "USDC" ? "USDC" : "of the coin"}</b>`).join(" or ")} on Solana${info.network === "devnet" ? " <b>devnet (test)</b>" : ""} to:</p>
+          <div class="addr2" id="payto">${esc(info.pay_to)}</div>
+          <button class="btn small" type="button" id="copy">Copy address</button>
+          <input id="txid" placeholder="Then paste the transaction ID here" spellcheck="false">
+          <button class="btn small" type="button" id="unlock">Unlock</button></div>` : ""}
+        ${holder ? `<div class="opt"><strong>I hold the coin</strong>
+          <p>Connect Phantom and sign a message to prove the wallet is yours. Signing is free and can't move any funds.</p>
+          <button class="btn small" type="button" id="holder">Connect Phantom</button></div>` : ""}
+      </div>
+      <p class="note" id="deepmsg"></p>`;
+    const msg = (t, bad) => { $("deepmsg").textContent = t; $("deepmsg").style.color = bad ? "var(--bad)" : ""; };
+    const run = async (body) => {
+      msg("Unlocking and reading the blockchain… up to 10 seconds.");
+      try {
+        const res = await fetch("/api/deep", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mint, ...body }) });
+        const r = await res.json();
+        if (r.ok) render(r); else msg(r.error, true);
+      } catch (e) { msg("Couldn't reach the checker. Nothing was used up; try again.", true); }
+    };
+    if ($("copy")) $("copy").onclick = () => navigator.clipboard.writeText(info.pay_to).then(() => ($("copy").textContent = "Copied"));
+    if ($("unlock")) $("unlock").onclick = () => { const t = $("txid").value.trim(); if (t) run({ tx: t }); };
+    if ($("holder")) $("holder").onclick = async () => {
+      const ph = window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null);
+      if (!ph) { msg("Phantom wasn't found. Install the Phantom extension, or open this page in the Phantom app's browser.", true); return; }
+      try {
+        const wallet = (await ph.connect()).publicKey.toString();
+        const { message } = await (await fetch("/api/deep?holder_message=1&holder_wallet=" + encodeURIComponent(wallet))).json();
+        const { signature } = await ph.signMessage(new TextEncoder().encode(message), "utf8");
+        run({ holder_wallet: wallet, holder_signature: btoa(String.fromCharCode(...signature)) });
+      } catch (e) { msg("Signing was cancelled.", true); }
+    };
+  }
+
+  async function check(mint) {
+    mint = mint.trim();
+    if (!mint) return;
+    $("mint").value = mint;
+    history.replaceState(null, "", "?mint=" + encodeURIComponent(mint));
+    $("go").disabled = true; $("go").innerHTML = '<span class="spin"></span>';
+    $("result").innerHTML = `<div class="card" style="color:var(--muted)">Reading the blockchain… this takes a few seconds.</div>`;
+    try {
+      const res = await fetch("/api/check?mint=" + encodeURIComponent(mint));
+      render(await res.json());
+    } catch (e) {
+      render({ ok: false, error: "Couldn't reach the checker. Try again in a moment." });
+    }
+    $("go").disabled = false; $("go").textContent = "Check";
+  }
+
+  $("f").addEventListener("submit", (e) => { e.preventDefault(); check($("mint").value); });
+  document.querySelectorAll(".examples button").forEach((b) => b.addEventListener("click", () => check(b.dataset.m)));
+  const q = new URLSearchParams(location.search).get("mint");
+  if (q) check(q);
+</script>
+</body>
+</html>

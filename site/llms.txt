@@ -1,0 +1,38 @@
+# Aegis token check
+
+> Free Solana token safety check for people and AI agents. Give it a token mint address and it returns a 0-100 risk score, a verdict and plain-English reasons, using only public on-chain data. Built for checking pump.fun coins before buying. A paid in-depth tier is available over x402 (USDC on Solana).
+
+Use it before buying, recommending or trading any Solana token. It is a risk score from public data, not a guarantee and not financial advice.
+
+## What it checks
+
+- Free: mint authority (can more tokens be printed), freeze authority, Token-2022 transfer rules (fees, hooks, blocks), top holders and creator share, pump.fun launch staging (price move in the launch second, wallets buying with the creator), bonding-curve or graduated status.
+- In-depth (paid): top 10 holders, the creator's recent pump.fun launches and how they ended, the creator's trades of this coin, launch-second buyers and who funded them (bundles), and whether those snipers still hold.
+
+## MCP server
+
+- Endpoint (Streamable HTTP, JSON-RPC 2.0): https://aegishq.netlify.app/mcp
+- Server name: aegis-token-check
+- Tools:
+  - `check_solana_token` — free. Input: `{"mint": "<token mint address>"}`.
+  - `deep_check_solana_token` — paid. Input: `{"mint": "...", "payment_tx": "<signature>"}` or `{"mint": "...", "holder_wallet": "...", "holder_signature": "..."}`.
+
+## HTTP API
+
+- Free check: `GET https://aegishq.netlify.app/api/check?mint=<token mint address>`
+  - Limits: 10 checks a minute and 1,000 a day per IP. Over the limit returns HTTP 429 with `retry_after_seconds`.
+  - Results are cached for 60 seconds. `partial: true` means part of the data couldn't be read; retry later.
+- In-depth check: `GET https://aegishq.netlify.app/api/deep?mint=<token mint address>`
+  - Without payment it returns HTTP 402 with a `PAYMENT-REQUIRED` header (x402 v2, network `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`, asset USDC, 0.05 USDC) and a `how_to_pay` JSON body.
+  - x402 clients: retry with the `PAYMENT-SIGNATURE` header. The response carries `PAYMENT-RESPONSE`.
+  - Or pay manually: send 0.05 USDC on Solana to the address in `how_to_pay.pay_to`, then call `/api/deep?mint=...&tx=<transaction signature>` (a payment can be used once, within 24 hours).
+  - Limit: 2 in-depth checks a minute per IP. If a result comes back partial, the payment is not used up and can be retried.
+
+## Response shape (free check)
+
+`{ ok, mint, score, verdict, partial, token_program, supply, top_holder_pct, top10_pct, checks: [{ level: "good"|"warn"|"bad"|"info", title, detail }], pump_fun: { graduated, creator_holds_pct, launch: {...} }, note }`
+
+## Links
+
+- Website: https://aegishq.netlify.app
+- Token check page: https://aegishq.netlify.app/check.html

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.agishq/aegis-token-check",
+  "title": "Aegis token check",
+  "description": "Solana token safety check: rug risks, staged pump.fun launches, bundled wallets. Free + x402.",
+  "version": "1.1.0",
+  "repository": { "url": "https://github.com/agishq/aegis-token-check", "source": "github" },
+  "websiteUrl": "https://aegishq.netlify.app",
+  "remotes": [ { "type": "streamable-http", "url": "https://aegishq.netlify.app/mcp" } ]
+}
